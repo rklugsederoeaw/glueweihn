@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Das Glühwein-Klarinettenquartett</title>
+<style>
+  :root { --gold:#e8b04a; --cream:#f1e3c0; --ink:#0b0e22; --card:#171b36; --line:rgba(241,227,192,.14); }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; color:var(--cream); font:15px/1.45 "Segoe UI",system-ui,sans-serif;
+         background:radial-gradient(1200px 600px at 30% -10%, #2a2456 0%, #0b0e22 60%) fixed var(--ink); }
+  header { max-width:1400px; margin:0 auto; padding:22px 24px 6px; }
+  h1 { margin:0; font:italic 600 clamp(24px,3.4vw,40px)/1.1 "Palatino Linotype","Book Antiqua",Georgia,serif; color:var(--gold); letter-spacing:.3px; }
+  .sub { margin:4px 0 0; opacity:.7; }
+  main { max-width:1400px; margin:0 auto; padding:14px 24px 32px; display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:20px; align-items:start; }
+  @media (max-width:900px) { main { grid-template-columns:1fr; } }
+  .stage { border-radius:18px; overflow:hidden; border:1px solid var(--line); background:#0a0d20; box-shadow:0 24px 60px rgba(0,0,0,.5); }
+  .view { position:relative; }
+  .view svg { display:block; width:100%; height:auto; }
+  .view canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .transport { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:14px 16px; background:linear-gradient(#3a2416,#26170e); border-top:2px solid #5a3a22; }
+  button, select { font:inherit; color:var(--cream); border-radius:999px; border:1px solid var(--line); background:rgba(255,255,255,.07); padding:9px 18px; cursor:pointer; }
+  select option { color:#111; }
+  button:hover, select:hover { background:rgba(255,255,255,.14); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+  #play { background:var(--gold); color:#2a1a08; border:0; font-weight:700; min-width:150px; box-shadow:0 4px 14px rgba(232,176,74,.35); }
+  #play:hover { background:#f3c463; }
+  progress { flex:1; min-width:120px; height:6px; accent-color:var(--gold); }
+  .panel { display:grid; gap:12px; }
+  .ctl { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px 10px; }
+  .ctl label { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-weight:600; }
+  .ctl .chip { font-weight:400; font-size:12.5px; padding:2px 9px; border-radius:999px; background:color-mix(in srgb,var(--c) 22%,transparent); color:var(--c); text-align:right; }
+  .ctl input { width:100%; margin:10px 0 2px; accent-color:var(--c); }
+  .nm { font:700 13px "Segoe UI",sans-serif; fill:#1a2040; }
+  .st { font:italic 12px "Segoe UI",sans-serif; fill:#4a5580; }
+  .sign { font:700 13px "Palatino Linotype",Georgia,serif; fill:#3a2416; }
+  .sway { transform-box:fill-box; transform-origin:50% 100%; animation:sway 2.6s ease-in-out infinite alternate; }
+  @keyframes sway { from { transform:rotate(calc(var(--sway,0) * -1deg)); } to { transform:rotate(calc(var(--sway,0) * 1deg)); } }
+  .cold .shiver { animation:shiver .11s linear infinite alternate; }
+  @keyframes shiver { from { transform:translateX(-.8px); } to { transform:translateX(.8px); } }
+  .tw { animation:tw 3.5s ease-in-out infinite alternate; }
+  @keyframes tw { from { opacity:.35; } to { opacity:1; } }
+  @media (prefers-reduced-motion:reduce) { .tw { animation:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Das Glühwein-Klarinettenquartett</h1>
+  <p class="sub">Drei Klarinetten, eine Bassklarinette und sechs gute Gründe, warum es schiefgehen kann.</p>
+</header>
+<main>
+  <section class="stage">
+    <div class="view"><svg id="scene" viewBox="0 0 960 540" role="img" aria-label="Vier Klarinettisten auf dem Weihnachtsmarkt"></svg><canvas id="wx" width="960" height="540"></canvas></div>
+    <div class="transport">
+      <button id="play">▶ Losspielen</button>
+      <select id="song" aria-label="Lied"></select>
+      <progress id="prog" value="0" max="1"></progress>
+      <button id="reset">Alles auf Anfang</button>
+    </div>
+  </section>
+  <aside class="panel" id="panel"></aside>
+</main>
+<footer style="max-width:1400px;margin:0 auto;padding:0 24px 24px;font-size:12.5px;opacity:.55">Klarinetten-Samples: <a style="color:inherit" href="https://github.com/nbrosowsky/tonejs-instruments">nbrosowsky/tonejs-instruments</a>, CC-BY 3.0.</footer>
+<script src="samples.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const R = (a, b) => a + Math.random() * (b - a);
+const clamp = v => Math.min(1, Math.max(0, v));
+
+// ---------- Lieder: Melodie + Akkorde, die Unterstimmen werden daraus abgeleitet ----------
+// Alle Lieder gemeinfrei. Notation: ton:schläge, r = Pause; tr = Transposition in Halbtönen.
+const DECK = 'g4:1.5 f4:.5 e4:1 d4:1 c4:1 d4:1 e4:1 c4:1 d4:.5 e4:.5 f4:.5 d4:.5 e4:1.5 d4:.5 c4:1 b3:1 c4:2 ';
+const DECKC = 'C:4 C:1 G:1 C:2 G7:2 C:1.5 G7:.5 C:1 G:1 C:2 ';
+const JB = 'e4:1 e4:1 e4:2 e4:1 e4:1 e4:2 e4:1 g4:1 c4:1.5 d4:.5 e4:4 ';
+const SONGS = [
+  { name:'Stille Nacht', bpm:96, bar:3, tr:3,
+    mel:'g4:1.5 a4:.5 g4:1 e4:3 g4:1.5 a4:.5 g4:1 e4:3 d5:2 d5:1 b4:3 c5:2 c5:1 g4:3 ' +
+        'a4:2 a4:1 c5:1.5 b4:.5 a4:1 g4:1.5 a4:.5 g4:1 e4:3 '.repeat(2) +
+        'd5:2 d5:1 f5:1.5 d5:.5 b4:1 c5:3 e5:3 c5:1 g4:1 e4:1 g4:1.5 f4:.5 d4:1 c4:6',
+    chd:'C:12 G:6 C:6 F:6 C:6 F:6 C:6 G:3 G7:3 C:6 C:3 G7:3 C:6' },
+  { name:'O du fröhliche', bpm:84, bar:4, tr:5,
+    mel:'g4:2 a4:2 g4:1.5 f4:.5 e4:1 f4:1 '.repeat(2) + 'g4:2 g4:2 a4:2 b4:1 c5:1 b4:2 a4:2 g4:4 ' +
+        'd4:1.5 e4:.5 d4:1 e4:1 f4:1.5 g4:.5 f4:2 e4:1.5 f4:.5 e4:1 f4:1 g4:1.5 a4:.5 g4:2 ' +
+        'c5:1 b4:1 a4:1 g4:1 c5:1 a4:1 g4:1 f4:1 e4:2 d4:2 c4:4',
+    chd:'C:2 F:2 C:4 C:2 F:2 C:4 C:4 F:2 G:1 C:1 G:2 D7:2 G:4 G:4 G7:4 C:4 C:4 C:1 G:1 F:1 C:1 F:2 C:1 G7:1 C:2 G7:2 C:4' },
+  { name:'Adeste Fideles', bpm:100, bar:4, tr:3,
+    mel:'r:3 g4:1 g4:2 d4:1 g4:1 a4:2 d4:2 b4:1 a4:1 b4:1 c5:1 b4:2 a4:1 g4:1 g4:2 f#4:1 e4:1 f#4:1 g4:1 a4:1 b4:1 f#4:2 e4:1.5 d4:.5 d4:4 ' +
+        'd5:2 c5:1 b4:1 c5:2 b4:2 a4:1 b4:1 g4:1 a4:1 f#4:1.5 e4:.5 d4:1 g4:1 g4:1 f#4:1 g4:1 a4:1 g4:2 d4:1 b4:1 ' +
+        'b4:1 a4:1 b4:1 c5:1 b4:2 a4:1 b4:1 c5:1 b4:1 a4:1 g4:1 f#4:2 g4:1 c5:1 b4:2 a4:1.5 g4:.5 g4:4',
+    chd:'G:4 G:4 D:4 G:1 D:1 G:1 C:1 G:2 D:1 Em:1 Em:2 D:1 A7:1 D:1 G:1 D:1 G:1 D:2 A7:2 D:4 ' +
+        'G:2 D7:1 G:1 C:2 G:2 D:1 G:1 Em:1 A7:1 D:3 G:1 G:1 D:1 G:1 D:1 G:4 ' +
+        'G:1 D:1 G:1 C:1 G:2 D:1 G:1 C:1 G:1 D:1 Em:1 D:2 Em:1 C:1 G:2 D7:2 G:4' },
+  { name:'Deck the Halls', bpm:132, bar:4, tr:5,
+    mel:DECK + DECK + 'd4:1.5 e4:.5 f4:1 d4:1 e4:1.5 f4:.5 g4:1 d4:1 e4:.5 f#4:.5 g4:1 a4:.5 b4:.5 c5:1 b4:1 a4:1 g4:2 ' +
+        'g4:1.5 f4:.5 e4:1 d4:1 c4:1 d4:1 e4:1 c4:1 a4:.5 a4:.5 a4:.5 a4:.5 g4:1.5 f4:.5 e4:1 d4:1 c4:2',
+    chd:DECKC + DECKC + 'G7:4 C:3 G:1 C:.5 D7:.5 G:1 D7:.5 G:.5 C:1 G:1 D7:1 G:2 C:4 C:1 G:1 C:2 F:2 C:1.5 G7:.5 C:1 G7:1 C:2' },
+  { name:'Jingle Bells', bpm:120, bar:4, tr:7,
+    mel:JB + 'f4:1 f4:1 f4:1.5 f4:.5 f4:1 e4:1 e4:1 e4:.5 e4:.5 e4:1 d4:1 d4:1 e4:1 d4:2 g4:2 ' +
+        JB + 'f4:1 f4:1 f4:1.5 f4:.5 f4:1 e4:1 e4:1 e4:.5 e4:.5 g4:1 g4:1 f4:1 d4:1 c4:4',
+    chd:'C:16 F:4 F:1 C:3 C:1 G7:2 C:1 G:4 C:16 F:4 F:1 C:3 G7:4 C:4' },
+  // Aus eigener MIDI-Datei: vier ausgeschriebene Stimmen als start,dauer,midi (in Schlägen)
+  { name:'Eröffnet die Pforten', bpm:59, v:[
+    '2,0.951,70;3,0.5,70;3.5,0.477,75;4,0.951,70;5,0.477,70;5.5,0.477,72;6,0.5,70;6.5,0.477,67;7,0.951,63;8,0.477,67;8.5,0.477,70;9,0.477,65;9.5,0.477,68;10,0.951,62;11,0.477,62;11.5,0.477,65;12,1.901,63;14,0.951,70;15,0.5,70;15.5,0.477,75;16,0.951,70;17,0.477,70;17.5,0.477,72;18,0.5,70;18.5,0.477,67;19,0.951,63;20,0.477,67;20.5,0.477,70;21,0.477,65;21.5,0.477,68;22,0.951,62;23,0.477,62;23.5,0.477,65;24,1.901,63;26,0.951,67;27,0.951,68;28,0.951,65;29,0.951,68;30,0.5,67;30.5,0.477,70;31,1.427,63;32.5,0.477,67;33,0.951,68;34,0.951,65;35,0.5,68;35.5,0.477,72;36,1.901,70;38,0.477,70;38.5,0.477,74;39,0.951,75;40,0.951,72;41,0.477,68;41.5,0.477,72;42,0.951,70;43,0.951,63;44,0.477,67;44.5,0.477,70;45,0.951,68;46,0.951,62;47,0.5,62;47.5,0.477,65;48,1.901,63;50,0.951,67;51,0.951,68;52,0.951,65;53,0.951,68;54,0.5,67;54.5,0.477,70;55,1.427,63;56.5,0.477,67;57,0.951,68;58,0.951,65;59,0.5,68;59.5,0.477,72;60,1.901,70;62,0.477,70;62.5,0.477,74;63,0.951,75;64,0.951,72;65,0.477,68;65.5,0.477,72;66,0.951,70;67,0.951,63;68,0.477,67;68.5,0.477,70;69,0.951,68;70,0.951,62;71,0.5,62;71.5,0.477,65;72,1.901,63',
+    '2,0.951,67;3,0.5,67;3.5,0.477,70;4,0.951,67;5,0.477,67;5.5,0.477,68;6,0.5,67;6.5,0.477,63;7,0.951,58;8,0.477,63;8.5,0.477,67;9,0.477,62;9.5,0.477,65;10,0.951,58;11,0.951,58;12,1.901,58;14,0.951,67;15,0.5,67;15.5,0.477,70;16,0.951,67;17,0.477,67;17.5,0.477,68;18,0.5,67;18.5,0.477,63;19,0.951,58;20,0.477,63;20.5,0.477,67;21,0.477,62;21.5,0.477,65;22,0.951,58;23,0.951,58;24,1.901,58;26,0.951,63;27,0.951,65;28,0.951,62;29,0.951,65;30,0.5,63;30.5,0.477,67;31,1.427,58;32.5,0.477,63;33,0.951,65;34,0.951,62;35,0.5,65;35.5,0.477,68;36,1.901,67;38,0.477,67;38.5,0.477,70;39,0.951,72;40,0.951,68;41,0.477,63;41.5,0.477,68;42,0.951,67;43,0.951,58;44,0.477,63;44.5,0.477,67;45,0.951,65;46,0.951,58;47,0.951,58;48,1.901,58;50,0.951,63;51,0.951,65;52,0.951,62;53,0.951,65;54,0.5,63;54.5,0.477,67;55,1.427,58;56.5,0.477,63;57,0.951,65;58,0.951,62;59,0.5,65;59.5,0.477,68;60,1.901,67;62,0.477,67;62.5,0.477,70;63,0.951,72;64,0.951,68;65,0.477,63;65.5,0.477,68;66,0.951,67;67,0.951,58;68,0.477,63;68.5,0.477,67;69,0.951,65;70,0.951,58;71,0.951,58;72,1.901,58',
+    '2,0.951,63;3,0.5,63;3.5,0.477,67;4,0.951,63;5,0.951,63;6,0.5,63;6.5,0.477,58;7,0.951,55;8,0.477,58;8.5,0.477,63;9,0.951,58;10,0.951,56;11,0.5,53;11.5,0.477,56;12,1.901,55;14,0.951,63;15,0.5,63;15.5,0.477,67;16,0.951,63;17,0.951,63;18,0.5,63;18.5,0.477,58;19,0.951,55;20,0.477,58;20.5,0.477,63;21,0.951,58;22,0.951,56;23,0.5,53;23.5,0.477,56;24,1.901,55;26,0.951,58;27,0.951,58;28,0.951,58;29,0.951,58;30,0.5,58;30.5,0.477,63;31,1.427,55;32.5,0.477,58;33,0.951,58;34,0.951,58;35,0.5,58;35.5,0.477,62;36,1.901,63;38,0.477,63;38.5,0.477,68;39,0.951,68;40,0.951,63;41,0.477,60;41.5,0.477,63;42,0.951,63;43,0.951,55;44,0.477,58;44.5,0.477,63;45,0.951,58;46,0.951,56;47,0.5,53;47.5,0.477,56;48,1.901,55;50,0.951,58;51,0.951,58;52,0.951,58;53,0.951,58;54,0.5,58;54.5,0.477,63;55,1.427,55;56.5,0.477,58;57,0.951,58;58,0.951,58;59,0.5,58;59.5,0.477,62;60,1.901,63;62,0.477,63;62.5,0.477,68;63,0.951,68;64,0.951,63;65,0.477,60;65.5,0.477,63;66,0.951,63;67,0.951,55;68,0.477,58;68.5,0.477,63;69,0.951,58;70,0.951,56;71,0.5,53;71.5,0.477,56;72,1.901,55',
+    '2,0.951,51;3,1.901,51;5,0.951,51;6,1.901,51;8,0.951,51;9,1.901,46;11,0.951,46;12,1.901,51;14,0.951,51;15,1.901,51;17,0.951,51;18,1.901,51;20,0.951,51;21,1.901,46;23,0.951,46;24,1.901,51;26,0.951,51;27,0.951,58;28,0.951,58;29,0.951,58;30,0.951,51;31,1.427,51;32.5,0.477,51;33,0.951,58;34,0.951,58;35,0.951,58;36,1.901,51;38,0.477,51;38.5,0.477,46;39,0.951,44;40,0.951,44;41,0.951,44;42,1.901,51;44,0.951,51;45,1.901,58;47,0.951,58;48,1.901,51;50,0.951,51;51,0.951,58;52,0.951,58;53,0.951,58;54,0.951,51;55,1.427,51;56.5,0.477,51;57,0.951,58;58,0.951,58;59,0.951,58;60,1.901,51;62,0.477,51;62.5,0.477,46;63,0.951,44;64,0.951,44;65,0.951,44;66,1.901,51;68,0.951,51;69,1.901,58;71,0.951,58;72,1.901,51',
+  ] },
+];
+const PC = { c:0, d:2, e:4, f:5, g:7, a:9, b:11 };
+const pc = s => PC[s[0].toLowerCase()] + (s[1] === '#' ? 1 : s[1] === 'b' ? -1 : 0);
+
+// Aus Melodie + Akkorden vier Stimmen bauen: Melodie, zwei Akkordtöne darunter, Grundton im Bass.
+function build(song) {
+  if (song.v) {   // ausgeschriebene Stimmen, Auftaktpause abschneiden
+    const v = song.v.map(s => s.split(';').map(n => { const [t, d, m] = n.split(',').map(Number); return { t, d, m }; }));
+    const t0 = Math.min(...v.map(x => x[0].t)), end = Math.max(...v.flat().map(e => e.t + e.d)) - t0;
+    v.flat().forEach(e => e.t -= t0);
+    return { v, melLen: end, chdLen: end };
+  }
+  const chords = []; let t = 0;
+  for (const tok of song.chd.trim().split(/\s+/)) {
+    const m = /^([A-G][#b]?)(m?)(7?):(.+)$/.exec(tok), d = +m[4], root = (pc(m[1]) + song.tr) % 12;
+    chords.push({ t, d, root, pcs: [0, m[2] ? 3 : 4, 7].concat(m[3] ? [10] : []).map(x => (root + x) % 12) });
+    t += d;
+  }
+  const chdLen = t, v = [[], [], [], []];
+  const below = (m, pcs) => { for (let x = m - 3; ; x--) if (pcs.includes(x % 12)) return x; };
+  t = 0;
+  for (const tok of song.mel.trim().split(/\s+/)) {
+    const [n, ds] = tok.split(':'), d = +ds;
+    if (n !== 'r') {
+      const m = 12 * (+n.slice(-1) + 1) + pc(n) + song.tr;
+      const ch = chords.find(c => t < c.t + c.d - 1e-9) || chords[chords.length - 1];
+      const m2 = below(m, ch.pcs), m3 = below(m2, ch.pcs);
+      v[0].push({ t, d, m }); v[1].push({ t, d, m: m2 }); v[2].push({ t, d, m: m3 });
+    }
+    t += d;
+  }
+  for (const c of chords)   // Bass atmet an jedem Taktstrich
+    for (let s = c.t; s < c.t + c.d - 1e-9; ) {
+      const e = Math.min(c.t + c.d, (Math.floor(s / song.bar + 1e-9) + 1) * song.bar);
+      v[3].push({ t: s, d: e - s, m: 40 + (c.root + 8) % 12 }); s = e;   // E2 bis Dis3: auch auf kleinen Boxen hörbar
+    }
+  return { v, melLen: t, chdLen };
+}
+// ponytail: Selbsttest beim Laden statt Testsuite – schlägt an, wenn Notendaten nicht aufgehen.
+for (const s of SONGS) {
+  const b = build(s);
+  console.assert(Math.abs(b.melLen - b.chdLen) < 1e-6, s.name + ': Melodie und Akkorde ungleich lang', b.melLen, b.chdLen);
+  console.assert(b.v.slice(0, 3).flat().every(e => e.m >= 50 && e.m <= 91), s.name + ': Klarinette außerhalb des Tonumfangs');
+  console.assert(b.v[3].every(e => e.m >= 34 && e.m <= 60), s.name + ': Bassklarinette außerhalb des Tonumfangs');
+}
+
+// ---------- Besetzung und Regler ----------
+const PL = [
+  { name:'1. Klarinette',  x:165, coat:'#b3262c', hat:'#1f5d4c', scarf:'#f1e3c0', sloppy:0,   thirst:.8,  tune:.7,   pan:-.6, glasses:1 },
+  { name:'2. Klarinette',  x:335, coat:'#1f5d4c', hat:'#b3262c', scarf:'#e8b04a', sloppy:.2,  thirst:1.1, tune:1,    pan:-.2 },
+  { name:'3. Klarinette',  x:625, coat:'#2b4a7c', hat:'#e8b04a', scarf:'#b3262c', sloppy:.5,  thirst:1.3, tune:1.25, pan:.25 },
+  { name:'Bassklarinette', x:800, coat:'#5b3a6e', hat:'#2b4a7c', scarf:'#f1e3c0', sloppy:-.2, thirst:1,   tune:.5,   pan:.6, bass:1, beard:1 },
+];
+const P = {};
+const CTRL = [ // id, Symbol, Name, min, max, step, Standard, Farbe, Beschriftung
+  ['tempo', '⏱', 'Tempo', .6, 1.5, .01, 1, '#e8b04a', v => Math.round(v * 100) + ' %'],
+  ['press', '💨', 'Blasdruck', 0, 1, .01, .45, '#7cc4e8', v => v < .12 ? 'nur heiße Luft' : v < .35 ? 'zart' : v < .65 ? 'gesund' : v < .85 ? 'kräftig' : 'Backen kurz vorm Platzen'],
+  ['practice', '📖', 'Vorher geübt', 0, 1, .01, 1, '#8fd18a', v => Math.round(v * 100) + ' % · ' + (v < .2 ? 'Noten nie gesehen' : v < .5 ? 'einmal durchgespielt' : v < .8 ? 'geht so' : 'sitzt')],
+  ['alc', '🍷', 'Glühwein-Pegel', 0, 1, .01, 0, '#e0605a', v => v < .08 ? 'nüchtern' : v < .3 ? 'ein Becher' : v < .55 ? 'drei Becher' : v < .8 ? 'mit Schuss' : 'Feuerzangenbowle'],
+  ['temp', '🌡', 'Temperatur', -30, 25, 1, 4, '#f09a6a', v => (v > 0 ? '+' : '') + v + ' °C · ' + (v < -15 ? 'Klappen frieren ein' : v < 0 ? 'frostig' : v < 10 ? 'kühl' : 'mild')],
+  ['rain', '🌨', 'Schnee', 0, 1, .01, 0, '#9db4ff', v => v < .03 ? 'sternklar' : v < .35 ? 'Flöckchen' : v < .7 ? 'Schneefall' : 'Schneesturm'],
+];
+$('panel').innerHTML = CTRL.map(c => `<div class="ctl" style="--c:${c[7]}"><label for="${c[0]}"><span>${c[1]} ${c[2]}</span><span class="chip" id="${c[0]}T"></span></label>
+  <input type="range" id="${c[0]}" min="${c[3]}" max="${c[4]}" step="${c[5]}" value="${c[6]}"></div>`).join('');
+$('song').innerHTML = SONGS.map((s, i) => `<option value="${i}">${s.name}</option>`).join('');
+
+// ---------- Bühne ----------
+function fig(p, i) {
+  const skin = '#f2c9a0', silver = '#93a0b4', black = '#17171c', k = p.bass ? 1.22 : 1.12;
+  const inst = p.bass
+    ? `<path d="M0,-152 C16,-160 20,-146 9,-136" fill="none" stroke="${silver}" stroke-width="4" stroke-linecap="round"/>
+       <rect x="4" y="-138" width="10" height="112" rx="3" fill="${black}"/>
+       <path d="M9,-28 C9,-6 36,-6 36,-30" fill="none" stroke="${silver}" stroke-width="9"/>
+       <path d="M30,-30 L26,-46 L46,-46 L42,-30Z" fill="${silver}"/>
+       <line x1="9" y1="-14" x2="9" y2="0" stroke="${silver}" stroke-width="2"/>
+       ${[-124, -100, -66, -50].map(y => `<circle cx="9" cy="${y}" r="2.6" fill="${silver}"/>`).join('')}`
+    : `<g transform="rotate(6 0 -152)"><rect x="-2.5" y="-158" width="5" height="10" rx="2" fill="${black}"/>
+       <rect x="-4" y="-150" width="8" height="76" rx="3" fill="${black}"/>
+       <path d="M-4,-76 L-10,-58 L10,-58 L4,-76Z" fill="${black}"/><rect x="-10" y="-60" width="20" height="2.5" fill="${silver}"/>
+       <rect x="-4.5" y="-138" width="9" height="2.5" fill="${silver}"/><rect x="-4.5" y="-106" width="9" height="2.5" fill="${silver}"/>
+       ${[-130, -112, -100, -84].map(y => `<circle cy="${y}" r="2.2" fill="${silver}"/>`).join('')}</g>`;
+  const h = p.bass ? [[9, -112], [10, -80]] : [[-2, -121], [5, -92]];
+  return `<g id="pl${i}" transform="translate(${p.x},478)">
+    <g transform="scale(${k})"><ellipse cy="3" rx="46" ry="7" fill="rgba(20,30,70,.28)"/>
+    <g class="shiver"><g class="sway" style="animation-duration:${2.2 + i * .35}s"><g id="bob${i}">
+      <rect x="-19" y="-56" width="15" height="52" fill="#2a2a38"/><rect x="4" y="-56" width="15" height="52" fill="#2a2a38"/>
+      <rect x="-24" y="-12" width="22" height="12" rx="5" fill="#3b2616"/><rect x="2" y="-12" width="22" height="12" rx="5" fill="#3b2616"/>
+      <path d="M-34,-50 Q-41,-120 -24,-141 L24,-141 Q41,-120 34,-50Z" fill="${p.coat}"/>
+      <rect x="-35" y="-58" width="70" height="9" rx="4" fill="${p.scarf}" opacity=".9"/>
+      <circle cy="-165" r="24" fill="${skin}"/>
+      ${p.beard ? '<path d="M-22,-160 Q0,-112 22,-160 Q0,-148 -22,-160Z" fill="#f1f1f1"/>' : ''}
+      <rect x="-23" y="-147" width="46" height="12" rx="6" fill="${p.scarf}"/><rect x="-21" y="-140" width="10" height="30" rx="4" fill="${p.scarf}"/>
+      <circle cx="-15" cy="-157" r="5.5" fill="#f08a80" opacity=".6"/><circle cx="15" cy="-157" r="5.5" fill="#f08a80" opacity=".6"/>
+      <circle cy="-161" r="4.2" style="fill:var(--nose)"/>
+      <circle cx="-9" cy="-170" r="2.3" fill="#222"/><circle cx="9" cy="-170" r="2.3" fill="#222"/>
+      ${p.glasses ? '<g fill="none" stroke="#222" stroke-width="1.6"><circle cx="-9" cy="-170" r="6.5"/><circle cx="9" cy="-170" r="6.5"/><path d="M-2.5,-170h5"/></g>' : ''}
+      <path d="M-25,-174 Q-25,-207 0,-207 Q25,-207 25,-174Z" fill="${p.hat}"/>
+      <rect x="-27" y="-181" width="54" height="10" rx="5" fill="#f4f1e8"/><circle cy="-209" r="7" fill="#f4f1e8"/>
+      ${inst}
+      <g fill="none" stroke="${p.coat}" stroke-width="13" stroke-linecap="round" style="filter:brightness(.8)">
+        <path d="M-30,-128 Q-38,-100 ${h[0][0] - 5},${h[0][1]}"/><path d="M30,-128 Q40,-92 ${h[1][0] + 5},${h[1][1]}"/></g>
+      <circle cx="${h[0][0]}" cy="${h[0][1]}" r="6" fill="${skin}"/><circle cx="${h[1][0]}" cy="${h[1][1]}" r="6" fill="${skin}"/>
+    </g></g></g></g>
+    <text class="nm" y="24" text-anchor="middle">${p.name}</text><text class="st" id="st${i}" y="40" text-anchor="middle"></text></g>`;
+}
+function stall(x, label) {
+  return `<ellipse cx="${x + 85}" cy="380" rx="150" ry="90" fill="url(#glow)"/>
+    <rect x="${x}" y="320" width="170" height="115" fill="#6b4226"/><rect x="${x + 14}" y="342" width="142" height="52" rx="3" fill="#ffcf7a"/>
+    <rect x="${x - 6}" y="394" width="182" height="10" rx="2" fill="#8a5a34"/>
+    <polygon points="${x - 16},322 ${x + 186},322 ${x + 170},288 ${x},288" fill="url(#stripe)"/>
+    <rect x="${x - 4}" y="280" width="178" height="13" rx="6.5" fill="#f4f7ff"/>
+    <rect x="${x + 40}" y="254" width="90" height="24" rx="4" fill="#f1e3c0" stroke="#5a3a22" stroke-width="2"/><text class="sign" x="${x + 85}" y="271" text-anchor="middle">${label}</text>`;
+}
+(function scene() {
+  const cols = ['#ff6b5e', '#ffd76a', '#6fd08c', '#6fb6ff', '#ff9ad5'];
+  const q = (a, c, b, t) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * c + t * t * b;   // Punkt auf der Lichterkette
+  let s = `<defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070b24"/><stop offset=".55" stop-color="#1a2152"/><stop offset="1" stop-color="#4a3560"/></linearGradient>
+    <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7ff"/><stop offset="1" stop-color="#b9c6e6"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ffd58a" stop-opacity=".5"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></radialGradient>
+    <pattern id="stripe" width="26" height="10" patternUnits="userSpaceOnUse"><rect width="13" height="10" fill="#b3262c"/><rect x="13" width="13" height="10" fill="#f1e3c0"/></pattern>
+  </defs><rect width="960" height="540" fill="url(#sky)"/>`;
+  for (let i = 0; i < 70; i++) s += `<circle class="tw" cx="${R(0, 960) | 0}" cy="${R(0, 290) | 0}" r="${R(.5, 1.6).toFixed(1)}" fill="#fff" style="animation-delay:-${R(0, 4).toFixed(1)}s"/>`;
+  s += `<circle cx="820" cy="82" r="95" fill="url(#glow)" opacity=".5"/><circle cx="820" cy="82" r="34" fill="#fdf3c4"/><circle cx="805" cy="73" r="30" fill="#0c1232"/>
+    <path fill="#0a0e27" d="M0,430 L0,330 L60,330 L60,300 L110,270 L160,300 L160,340 L230,340 L230,310 L270,310 L270,230 L285,185 L300,230 L300,320 L380,320 L380,345 L560,345 L560,315 L620,285 L680,315 L680,335 L760,335 L760,300 L830,300 L830,330 L960,330 L960,430Z"/>`;
+  for (const [x, y] of [[80, 315], [125, 300], [245, 325], [281, 250], [330, 332], [600, 320], [640, 310], [785, 315], [880, 342]]) s += `<rect x="${x}" y="${y}" width="7" height="9" fill="#ffcf7a" opacity=".8"/>`;
+  s += `<path d="M0,420 Q240,396 480,410 T960,414 L960,540 L0,540Z" fill="url(#snow)"/>` + stall(30, 'Glühwein') + stall(760, 'Maroni');
+  s += `<rect x="470" y="410" width="20" height="24" fill="#5a3a22"/><polygon points="480,255 372,420 588,420" fill="#104232"/><polygon points="480,195 394,340 566,340" fill="#14503c"/><polygon points="480,145 414,265 546,265" fill="#17604a"/>`;
+  for (const [x, y, c] of [[462, 200, 0], [500, 235, 1], [448, 255, 2], [520, 290, 3], [470, 300, 4], [430, 325, 1], [545, 330, 0], [495, 360, 2], [420, 385, 3], [460, 400, 0], [530, 395, 4], [565, 405, 1]])
+    s += `<circle class="tw" cx="${x}" cy="${y}" r="4" fill="${cols[c]}" style="animation-delay:-${(x % 7) / 2}s"/>`;
+  s += `<text x="480" y="158" text-anchor="middle" font-size="40" fill="#ffd76a">★</text>
+    <path d="M0,58 Q240,128 480,70 T960,58" fill="none" stroke="#111" stroke-width="2"/>`;
+  for (let i = 1; i < 16; i++) {
+    const a = i < 8, t = (a ? i : i - 8) / 8, x = a ? q(0, 240, 480, t) : q(480, 720, 960, t), y = a ? q(58, 128, 70, t) : q(70, 12, 58, t), c = cols[i % 5];
+    s += `<g class="tw" style="animation-delay:-${i * .6}s"><circle cx="${x}" cy="${y + 7}" r="15" fill="${c}" opacity=".18"/><circle cx="${x}" cy="${y + 7}" r="5.5" fill="${c}"/></g>`;
+  }
+  $('scene').innerHTML = s + PL.map(fig).join('') + '<g id="notes"></g>';
+})();
+
+// ---------- Klang ----------
+let ctx, bus, noiseBuf, ambF, ambG;
+const live = new Set(), smp = [];
+async function initAudio() {
+  ctx = new AudioContext();
+  const comp = ctx.createDynamicsCompressor(); comp.connect(ctx.destination);
+  bus = ctx.createGain(); bus.gain.value = .55; bus.connect(comp);
+  // Hall: künstliche Impulsantwort aus abklingendem Rauschen
+  const len = ctx.sampleRate * 1.8, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-5 * i / len); }
+  const rev = ctx.createConvolver(), dark = ctx.createBiquadFilter(), wet = ctx.createGain(); rev.buffer = ir; dark.frequency.value = 3500; wet.gain.value = .4;   // Hallanteil für alle Lieder; 0 = trocken
+  bus.connect(rev); rev.connect(dark); dark.connect(wet); wet.connect(comp);
+  // Echte Klarinettentöne dekodieren; off überspringt die Stille am Dateianfang
+  for (const k in SAMPLES) {
+    const buf = await ctx.decodeAudioData(Uint8Array.from(atob(SAMPLES[k]), c => c.charCodeAt(0)).buffer), d = buf.getChannelData(0);
+    let off = 0; while (off < d.length && Math.abs(d[off]) < .02) off++;
+    smp.push({ m: +k, buf, off: off / buf.sampleRate });
+  }
+  noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  PL.forEach(p => { p.out = ctx.createStereoPanner(); p.out.pan.value = p.pan; p.out.connect(bus); });
+  // Wetterkulisse: Schneewind
+  const amb = noise(); ambF = ctx.createBiquadFilter(); ambG = ctx.createGain(); ambG.gain.value = 0;
+  amb.connect(ambF); ambF.connect(ambG); ambG.connect(comp); amb.start();
+}
+function noise() { const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true; return n; }
+
+const queue = [];   // Ereignisse für die Bühne, zeitgleich zum Ton
+function playNote(i, m, t, dur) {
+  const p = PL[i], pr = P.press, un = clamp((1 - P.practice) * (1 + p.sloppy)), alc = clamp(P.alc * p.thirst);
+  const cold = clamp((5 - P.temp) / 35), wet = P.rain * .5;   // Schnee in den Tonlöchern
+  // Aussetzer: nicht geübt, eingefrorene Klappen, zu wenig Luft
+  if (Math.random() < un * .06 + (P.temp < -15 ? cold * .25 : 0) + (pr < .12 ? .35 : 0)) return;
+  const wrong = Math.random() < un * .28 + alc * .12;
+  if (wrong) m += [-2, -1, 1, 2][Math.random() * 4 | 0];
+  t += R(-.008, .008) + (un * .07 + alc * .12 + cold * .05) * R(-.3, 1);
+  const f = 440 * 2 ** ((m - 69) / 12), srcs = [];
+  // Nächstgelegenes Sample nehmen und auf die Zieltonhöhe stimmen
+  // ponytail: die Bassklarinette ist eine tiefergestimmte Klarinette; eigene Samples, sobald es freie gibt.
+  const sm = smp.reduce((a, b) => Math.abs(b.m - m) < Math.abs(a.m - m) ? b : a);
+  const o = ctx.createBufferSource(); o.buffer = sm.buf; srcs.push(o);
+  const cents = 100 * (m - sm.m) + R(-3, 3) - cold * 90 * p.tune + R(-18, 18) * un;   // Kälte: jeder sackt anders ab
+  // Kiekser: die Klarinette überbläst in die Duodezime
+  const squeak = !p.bass && Math.random() < Math.max(0, pr - .7) * .6 + un * .04 + alc * .05;
+  if (squeak) { o.detune.setValueAtTime(cents + 1900, t); o.detune.setValueAtTime(cents, t + R(.08, .22)); }
+  else if (Math.random() < alc * .5) { o.detune.setValueAtTime(cents - R(100, 300), t); o.detune.linearRampToValueAtTime(cents, t + Math.min(dur * .6, .25)); }
+  else o.detune.setValueAtTime(cents, t);
+  // Mit Glühwein eiert die Tonhöhe
+  if (alc > .05) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = R(2, 5); lg.gain.value = alc * 40; l.connect(lg); lg.connect(o.detune); srcs.push(l); }
+  const g = ctx.createGain(), peak = (.12 + pr * .5) * (p.bass ? 1.3 : 1) * (squeak ? 1.4 : 1), att = .015 + (1 - pr) * .05 + cold * .03;
+  // Filter folgt der Tonhöhe: wenig Druck = dumpf, viel Druck = offen
+  const lp = ctx.createBiquadFilter(), cut = Math.min(12000, Math.max(700, f * ((p.bass ? 6 : 4) + pr * 14))) * (1 - wet * .5); lp.Q.value = .6;
+  lp.frequency.setValueAtTime(cut * .6, t); lp.frequency.linearRampToValueAtTime(cut, t + att * 1.5);
+  // Hüllkurve eines Bläsers: weich an, zur Tonmitte hin aufblühen, kurz absetzen
+  const mid = Math.max(att + .02, dur * .45);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak * .8, t + att); g.gain.linearRampToValueAtTime(peak, t + mid);
+  g.gain.setTargetAtTime(0, t + Math.max(mid, dur - .05), .04);
+  // Wasser in den Tonlöchern gurgelt
+  if (Math.random() < wet * .6) { const tr = ctx.createOscillator(), tg = ctx.createGain(); tr.frequency.value = R(14, 28); tg.gain.value = peak * .45; tr.connect(tg); tg.connect(g.gain); srcs.push(tr); }
+  // Anblasgeräusch, bei wenig Druck fast nur Luft
+  const n = noise(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = 2500; bp.Q.value = .8;
+  ng.gain.value = (1 - pr) ** 3 * .3; n.connect(bp); bp.connect(ng); ng.connect(g); srcs.push(n);
+  o.connect(lp); lp.connect(g); g.connect(p.out);
+  for (const s of srcs) { s.start(t, s === o ? sm.off : 0); s.stop(t + dur + .4); live.add(s); s.onended = () => live.delete(s); }
+  queue.push({ t, i, wrong, squeak });
+}
+
+// ---------- Ablauf ----------
+let playing = false, song, voices, total, beat, last, ptr;
+async function start() {
+  if (!ctx) { $('play').textContent = 'Lade Samples …'; await initAudio(); upd(); }
+  song = SONGS[$('song').value]; const b = build(song); voices = b.v; total = b.melLen;
+  beat = -.5; last = ctx.currentTime; ptr = [0, 0, 0, 0]; playing = true;
+}
+function stop() {
+  playing = false; queue.length = 0;
+  for (const s of live) try { s.stop(); } catch {}
+  if (ctx && ctx.state === 'suspended') ctx.resume();
+  $('prog').value = 0; $('play').textContent = '▶ Losspielen';
+}
+setInterval(() => {   // Vorausplanung: Regler wirken sofort, auch mitten im Lied
+  if (!playing || ctx.state !== 'running') return;
+  const now = ctx.currentTime, spb = 60 / (song.bpm * P.tempo * (1 + P.alc * .1 * Math.sin(now * .9)));
+  beat += (now - last) / spb; last = now;
+  voices.forEach((v, i) => { while (ptr[i] < v.length && v[ptr[i]].t < beat + .25 / spb) { const e = v[ptr[i]++]; playNote(i, e.m, now + (e.t - beat) * spb, e.d * spb * .96); } });
+  $('prog').value = clamp(beat / total);
+  if (beat > total + 1) stop();
+}, 40);
+$('play').onclick = async () => {
+  if (!playing) { $('play').disabled = true; await start(); $('play').disabled = false; $('play').textContent = '⏸ Pause'; }
+  else if (ctx.state === 'running') { ctx.suspend(); $('play').textContent = '▶ Weiter'; }
+  else { ctx.resume().then(() => last = ctx.currentTime); $('play').textContent = '⏸ Pause'; }
+};
+$('song').onchange = stop;
+$('reset').onclick = () => { for (const c of CTRL) $(c[0]).value = c[6]; upd(); };
+
+function upd() {
+  for (const c of CTRL) P[c[0]] = +$(c[0]).value;
+  for (const c of CTRL) $(c[0] + 'T').textContent = c[8](P[c[0]]);
+  const cold = clamp((5 - P.temp) / 35);
+  PL.forEach((p, i) => {
+    const a = clamp(P.alc * p.thirst), el = $('pl' + i);
+    el.style.setProperty('--sway', a * 9);
+    el.style.setProperty('--nose', `hsl(${12 - a * 12} ${55 + a * 35 + cold * 10}% ${72 - a * 22 - cold * 8}%)`);
+    el.classList.toggle('cold', P.temp < -5);
+    $('st' + i).textContent = a > .7 ? 'hackedicht' : a > .4 ? 'angeheitert' : a > .15 ? 'beschwingt' : P.temp < -15 ? 'Finger steif' : P.temp < -5 ? 'friert'
+      : (1 - P.practice) * (1 + p.sloppy) > .6 ? 'liest vom Blatt' : 'konzentriert';
+  });
+  if (ctx) { ambF.frequency.value = 450; ambG.gain.setTargetAtTime(P.rain * .25, ctx.currentTime, .2); }   // Schneewind
+}
+$('panel').oninput = upd; upd();
+
+// ---------- Bild: Wetter, Wippen, fliegende Noten ----------
+const g2 = $('wx').getContext('2d'), parts = [];
+(function frame() {
+  const n = Math.round(P.rain * 260);
+  while (parts.length < n) parts.push({ x: R(0, 960), y: R(-540, 0), s: R(.5, 1.5), ph: R(0, 6) });
+  parts.length = Math.min(parts.length, n);
+  g2.clearRect(0, 0, 960, 540); g2.fillStyle = 'rgba(255,255,255,.85)';
+  for (const p of parts) {
+    g2.beginPath();
+    p.y += 1.2 * p.s + P.rain; p.x += Math.sin(p.ph += .03) * .6 + P.rain * 3 * p.s; g2.arc(p.x, p.y, 1.6 * p.s, 0, 7); g2.fill();
+    if (p.y > 540) { p.y = -10; p.x = R(-100, 960); }
+    if (p.x > 970) p.x = -5;
+  }
+  if (ctx) for (let k = queue.length - 1; k >= 0; k--) if (queue[k].t <= ctx.currentTime) {
+    const e = queue.splice(k, 1)[0], p = PL[e.i];
+    $('bob' + e.i).animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-5px)' }, { transform: 'translateY(0)' }], 220);
+    const tx = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    tx.textContent = e.squeak ? '!!' : Math.random() < .5 ? '♪' : '♫';
+    tx.setAttribute('x', p.x + R(-22, 22)); tx.setAttribute('y', 215); tx.setAttribute('font-size', e.squeak ? 30 : 24);
+    tx.setAttribute('fill', e.squeak ? '#ffd76a' : e.wrong ? '#ff6b5e' : '#fff8dc');
+    $('notes').append(tx);
+    tx.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${R(-30, 30)}px,-90px) rotate(${e.wrong ? R(-60, 60) : 0}deg)`, opacity: 0 }], { duration: 1400, easing: 'ease-out' }).onfinish = () => tx.remove();
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
