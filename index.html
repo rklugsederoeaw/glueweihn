@@ -262,7 +262,7 @@ function stall(x, label) {
 function band() {   // Spieler und Titel passend zur Besetzung zeichnen
   $('band').innerHTML = PL.map(fig).join('');
   document.title = $('h1').textContent = tuba ? 'Das Glühwein-Tubaquartett' : 'Das Glühwein-Klarinettenquartett';
-  $('sub').textContent = (tuba ? 'Vier Tuben, alles eine Sexte tiefer' : 'Drei Klarinetten, eine Bassklarinette') + ' und sechs gute Gründe, warum es schiefgehen kann.';
+  $('sub').textContent = (tuba ? 'Vier Tuben, alles eine Oktave tiefer' : 'Drei Klarinetten, eine Bassklarinette') + ' und sechs gute Gründe, warum es schiefgehen kann.';
   $('mK').setAttribute('aria-pressed', !tuba); $('mT').setAttribute('aria-pressed', tuba);
 }
 band();
@@ -349,7 +349,7 @@ async function start() {
   if (!ctx) { await initAudio(); upd(); }
   await loadSet(tuba ? smp.tuba : smp.klar, tuba ? SAMPLES_TUBA : SAMPLES);
   song = SONGS[$('song').value]; const b = build(song); voices = b.v; total = b.melLen;
-  if (tuba) voices.flat().forEach(e => e.m -= 9);   // Tubaquartett: alles eine große Sexte tiefer
+  if (tuba) voices.flat().forEach(e => e.m -= 12);   // Tubaquartett: alles eine Oktave tiefer
   beat = -.5; last = ctx.currentTime; ptr = [0, 0, 0, 0]; playing = true;
 }
 function stop() {
