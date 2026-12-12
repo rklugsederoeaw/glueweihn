@@ -9,7 +9,11 @@
   * { box-sizing:border-box; }
   body { margin:0; min-height:100vh; color:var(--cream); font:15px/1.45 "Segoe UI",system-ui,sans-serif;
          background:radial-gradient(1200px 600px at 30% -10%, #2a2456 0%, #0b0e22 60%) fixed var(--ink); }
-  header { max-width:1400px; margin:0 auto; padding:22px 24px 6px; }
+  header { max-width:1400px; margin:0 auto; padding:22px 24px 6px; display:flex; flex-wrap:wrap; gap:12px 24px; justify-content:space-between; align-items:flex-end; }
+  .mode { display:flex; }
+  .mode button:first-child { border-radius:999px 0 0 999px; }
+  .mode button:last-child { border-radius:0 999px 999px 0; border-left:0; }
+  .mode button[aria-pressed=true] { background:var(--gold); color:#2a1a08; font-weight:700; }
   h1 { margin:0; font:italic 600 clamp(24px,3.4vw,40px)/1.1 "Palatino Linotype","Book Antiqua",Georgia,serif; color:var(--gold); letter-spacing:.3px; }
   .sub { margin:4px 0 0; opacity:.7; }
   main { max-width:1400px; margin:0 auto; padding:14px 24px 32px; display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:20px; align-items:start; }
@@ -45,8 +49,8 @@
 </head>
 <body>
 <header>
-  <h1>Das Glühwein-Klarinettenquartett</h1>
-  <p class="sub">Drei Klarinetten, eine Bassklarinette und sechs gute Gründe, warum es schiefgehen kann.</p>
+  <div><h1 id="h1"></h1><p class="sub" id="sub"></p></div>
+  <div class="mode" role="group" aria-label="Besetzung"><button id="mK">Klarinetten</button><button id="mT">Tuben</button></div>
 </header>
 <main>
   <section class="stage">
@@ -60,8 +64,9 @@
   </section>
   <aside class="panel" id="panel"></aside>
 </main>
-<footer style="max-width:1400px;margin:0 auto;padding:0 24px 24px;font-size:12.5px;opacity:.55">Klarinetten-Samples: <a style="color:inherit" href="https://github.com/nbrosowsky/tonejs-instruments">nbrosowsky/tonejs-instruments</a>, CC-BY 3.0.</footer>
+<footer style="max-width:1400px;margin:0 auto;padding:0 24px 24px;font-size:12.5px;opacity:.55">Klarinetten- und Tuba-Samples: <a style="color:inherit" href="https://github.com/nbrosowsky/tonejs-instruments">nbrosowsky/tonejs-instruments</a>, CC-BY 3.0.</footer>
 <script src="samples.js"></script>
+<script src="samples-tuba.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const R = (a, b) => a + Math.random() * (b - a);
@@ -172,9 +177,20 @@ $('panel').innerHTML = CTRL.map(c => `<div class="ctl" style="--c:${c[7]}"><labe
 $('song').innerHTML = SONGS.map((s, i) => `<option value="${i}">${s.name}</option>`).join('');
 
 // ---------- Bühne ----------
+let tuba = location.hash === '#tuba';   // Besetzung: Klarinetten oder Tuben
+const TUBA = `<g fill="none" stroke-linecap="round">
+    <path d="M0,-151 C-14,-146 -14,-126 -2,-116" stroke="#a87a12" stroke-width="3.5"/>
+    <path d="M42,-172 L27,-72" stroke="#d9a521" stroke-width="15"/>
+    <rect x="-6" y="-122" width="40" height="64" rx="18" stroke="#d9a521" stroke-width="9"/>
+    <rect x="4" y="-108" width="18" height="36" rx="8" stroke="#a87a12" stroke-width="4"/></g>
+  <path d="M23,-176 L61,-176 L50,-150 L36,-150Z" fill="#d9a521"/>
+  <ellipse cx="42" cy="-177" rx="21" ry="7" fill="#f6d66a" stroke="#a87a12" stroke-width="2"/><ellipse cx="42" cy="-176" rx="13" ry="3.5" fill="#7a5608"/>
+  ${[-102, -92, -82].map(y => `<circle cx="2" cy="${y}" r="3" fill="#f4f1e8" stroke="#a87a12"/>`).join('')}`;
+const SANTA = `<path d="M25,-176 C24,-205 6,-222 -14,-218 C-28,-215 -36,-202 -38,-188 L-30,-190 C-28,-200 -24,-204 -25,-176Z" fill="#c8202a"/>
+  <rect x="-27" y="-181" width="54" height="10" rx="5" fill="#f4f1e8"/><circle cx="-36" cy="-186" r="6.5" fill="#f4f1e8"/>`;
 function fig(p, i) {
-  const skin = '#f2c9a0', silver = '#93a0b4', black = '#17171c', k = p.bass ? 1.22 : 1.12;
-  const inst = p.bass
+  const skin = '#f2c9a0', silver = '#93a0b4', black = '#17171c', k = !tuba && p.bass ? 1.22 : 1.12;
+  const inst = tuba ? TUBA : p.bass
     ? `<path d="M0,-152 C16,-160 20,-146 9,-136" fill="none" stroke="${silver}" stroke-width="4" stroke-linecap="round"/>
        <rect x="4" y="-138" width="10" height="112" rx="3" fill="${black}"/>
        <path d="M9,-28 C9,-6 36,-6 36,-30" fill="none" stroke="${silver}" stroke-width="9"/>
@@ -186,7 +202,7 @@ function fig(p, i) {
        <path d="M-4,-76 L-10,-58 L10,-58 L4,-76Z" fill="${black}"/><rect x="-10" y="-60" width="20" height="2.5" fill="${silver}"/>
        <rect x="-4.5" y="-138" width="9" height="2.5" fill="${silver}"/><rect x="-4.5" y="-106" width="9" height="2.5" fill="${silver}"/>
        ${[-130, -112, -100, -84].map(y => `<circle cy="${y}" r="2.2" fill="${silver}"/>`).join('')}</g>`;
-  const h = p.bass ? [[9, -112], [10, -80]] : [[-2, -121], [5, -92]];
+  const h = tuba ? [[2, -92], [32, -98]] : p.bass ? [[9, -112], [10, -80]] : [[-2, -121], [5, -92]];
   return `<g id="pl${i}" transform="translate(${p.x},478)">
     <g transform="scale(${k})"><ellipse cy="3" rx="46" ry="7" fill="rgba(20,30,70,.28)"/>
     <g class="shiver"><g class="sway" style="animation-duration:${2.2 + i * .35}s"><g id="bob${i}">
@@ -201,14 +217,14 @@ function fig(p, i) {
       <circle cy="-161" r="4.2" style="fill:var(--nose)"/>
       <circle cx="-9" cy="-170" r="2.3" fill="#222"/><circle cx="9" cy="-170" r="2.3" fill="#222"/>
       ${p.glasses ? '<g fill="none" stroke="#222" stroke-width="1.6"><circle cx="-9" cy="-170" r="6.5"/><circle cx="9" cy="-170" r="6.5"/><path d="M-2.5,-170h5"/></g>' : ''}
-      <path d="M-25,-174 Q-25,-207 0,-207 Q25,-207 25,-174Z" fill="${p.hat}"/>
-      <rect x="-27" y="-181" width="54" height="10" rx="5" fill="#f4f1e8"/><circle cy="-209" r="7" fill="#f4f1e8"/>
+      ${tuba ? SANTA : `<path d="M-25,-174 Q-25,-207 0,-207 Q25,-207 25,-174Z" fill="${p.hat}"/>
+      <rect x="-27" y="-181" width="54" height="10" rx="5" fill="#f4f1e8"/><circle cy="-209" r="7" fill="#f4f1e8"/>`}
       ${inst}
       <g fill="none" stroke="${p.coat}" stroke-width="13" stroke-linecap="round" style="filter:brightness(.8)">
         <path d="M-30,-128 Q-38,-100 ${h[0][0] - 5},${h[0][1]}"/><path d="M30,-128 Q40,-92 ${h[1][0] + 5},${h[1][1]}"/></g>
       <circle cx="${h[0][0]}" cy="${h[0][1]}" r="6" fill="${skin}"/><circle cx="${h[1][0]}" cy="${h[1][1]}" r="6" fill="${skin}"/>
     </g></g></g></g>
-    <text class="nm" y="24" text-anchor="middle">${p.name}</text><text class="st" id="st${i}" y="40" text-anchor="middle"></text></g>`;
+    <text class="nm" y="24" text-anchor="middle">${tuba ? i + 1 + '. Tuba' : p.name}</text><text class="st" id="st${i}" y="40" text-anchor="middle"></text></g>`;
 }
 function stall(x, label) {
   return `<ellipse cx="${x + 85}" cy="380" rx="150" ry="90" fill="url(#glow)"/>
@@ -241,12 +257,19 @@ function stall(x, label) {
     const a = i < 8, t = (a ? i : i - 8) / 8, x = a ? q(0, 240, 480, t) : q(480, 720, 960, t), y = a ? q(58, 128, 70, t) : q(70, 12, 58, t), c = cols[i % 5];
     s += `<g class="tw" style="animation-delay:-${i * .6}s"><circle cx="${x}" cy="${y + 7}" r="15" fill="${c}" opacity=".18"/><circle cx="${x}" cy="${y + 7}" r="5.5" fill="${c}"/></g>`;
   }
-  $('scene').innerHTML = s + PL.map(fig).join('') + '<g id="notes"></g>';
+  $('scene').innerHTML = s + '<g id="band"></g><g id="notes"></g>';
 })();
+function band() {   // Spieler und Titel passend zur Besetzung zeichnen
+  $('band').innerHTML = PL.map(fig).join('');
+  document.title = $('h1').textContent = tuba ? 'Das Glühwein-Tubaquartett' : 'Das Glühwein-Klarinettenquartett';
+  $('sub').textContent = (tuba ? 'Vier Tuben, alles eine Oktave tiefer' : 'Drei Klarinetten, eine Bassklarinette') + ' und sechs gute Gründe, warum es schiefgehen kann.';
+  $('mK').setAttribute('aria-pressed', !tuba); $('mT').setAttribute('aria-pressed', tuba);
+}
+band();
 
 // ---------- Klang ----------
 let ctx, bus, noiseBuf, ambF, ambG;
-const live = new Set(), smp = [];
+const live = new Set(), smp = { klar: [], tuba: [] };
 async function initAudio() {
   ctx = new AudioContext();
   const comp = ctx.createDynamicsCompressor(); comp.connect(ctx.destination);
@@ -256,18 +279,21 @@ async function initAudio() {
   for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-5 * i / len); }
   const rev = ctx.createConvolver(), dark = ctx.createBiquadFilter(), wet = ctx.createGain(); rev.buffer = ir; dark.frequency.value = 3500; wet.gain.value = .4;   // Hallanteil für alle Lieder; 0 = trocken
   bus.connect(rev); rev.connect(dark); dark.connect(wet); wet.connect(comp);
-  // Echte Klarinettentöne dekodieren; off überspringt die Stille am Dateianfang
-  for (const k in SAMPLES) {
-    const buf = await ctx.decodeAudioData(Uint8Array.from(atob(SAMPLES[k]), c => c.charCodeAt(0)).buffer), d = buf.getChannelData(0);
-    let off = 0; while (off < d.length && Math.abs(d[off]) < .02) off++;
-    smp.push({ m: +k, buf, off: off / buf.sampleRate });
-  }
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   PL.forEach(p => { p.out = ctx.createStereoPanner(); p.out.pan.value = p.pan; p.out.connect(bus); });
   // Wetterkulisse: Schneewind
   const amb = noise(); ambF = ctx.createBiquadFilter(); ambG = ctx.createGain(); ambG.gain.value = 0;
   amb.connect(ambF); ambF.connect(ambG); ambG.connect(comp); amb.start();
+}
+// Echte Töne dekodieren, je Besetzung einmal; off überspringt die Stille am Dateianfang
+async function loadSet(set, data) {
+  if (set.length) return;
+  for (const k in data) {
+    const buf = await ctx.decodeAudioData(Uint8Array.from(atob(data[k]), c => c.charCodeAt(0)).buffer), d = buf.getChannelData(0);
+    let off = 0; while (off < d.length && Math.abs(d[off]) < .02) off++;
+    set.push({ m: +k, buf, off: off / buf.sampleRate });
+  }
 }
 function noise() { const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true; return n; }
 
@@ -283,19 +309,19 @@ function playNote(i, m, t, dur) {
   const f = 440 * 2 ** ((m - 69) / 12), srcs = [];
   // Nächstgelegenes Sample nehmen und auf die Zieltonhöhe stimmen
   // ponytail: die Bassklarinette ist eine tiefergestimmte Klarinette; eigene Samples, sobald es freie gibt.
-  const sm = smp.reduce((a, b) => Math.abs(b.m - m) < Math.abs(a.m - m) ? b : a);
+  const low = tuba || p.bass, sm = (tuba ? smp.tuba : smp.klar).reduce((a, b) => Math.abs(b.m - m) < Math.abs(a.m - m) ? b : a);
   const o = ctx.createBufferSource(); o.buffer = sm.buf; srcs.push(o);
   const cents = 100 * (m - sm.m) + R(-3, 3) - cold * 90 * p.tune + R(-18, 18) * un;   // Kälte: jeder sackt anders ab
-  // Kiekser: die Klarinette überbläst in die Duodezime
-  const squeak = !p.bass && Math.random() < Math.max(0, pr - .7) * .6 + un * .04 + alc * .05;
-  if (squeak) { o.detune.setValueAtTime(cents + 1900, t); o.detune.setValueAtTime(cents, t + R(.08, .22)); }
+  // Kiekser: die Klarinette überbläst in die Duodezime, die Tuba kippt in einen Nachbar-Naturton
+  const squeak = (tuba || !p.bass) && Math.random() < Math.max(0, pr - .7) * .6 + un * .04 + alc * .05;
+  if (squeak) { o.detune.setValueAtTime(cents + (tuba ? [386, 702, 1200][Math.random() * 3 | 0] : 1900), t); o.detune.setValueAtTime(cents, t + R(.08, .22)); }
   else if (Math.random() < alc * .5) { o.detune.setValueAtTime(cents - R(100, 300), t); o.detune.linearRampToValueAtTime(cents, t + Math.min(dur * .6, .25)); }
   else o.detune.setValueAtTime(cents, t);
   // Mit Glühwein eiert die Tonhöhe
   if (alc > .05) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = R(2, 5); lg.gain.value = alc * 40; l.connect(lg); lg.connect(o.detune); srcs.push(l); }
   const g = ctx.createGain(), peak = (.12 + pr * .5) * (p.bass ? 1.3 : 1) * (squeak ? 1.4 : 1), att = .015 + (1 - pr) * .05 + cold * .03;
   // Filter folgt der Tonhöhe: wenig Druck = dumpf, viel Druck = offen
-  const lp = ctx.createBiquadFilter(), cut = Math.min(12000, Math.max(700, f * ((p.bass ? 6 : 4) + pr * 14))) * (1 - wet * .5); lp.Q.value = .6;
+  const lp = ctx.createBiquadFilter(), cut = Math.min(12000, Math.max(700, f * ((low ? 6 : 4) + pr * 14))) * (1 - wet * .5); lp.Q.value = .6;
   lp.frequency.setValueAtTime(cut * .6, t); lp.frequency.linearRampToValueAtTime(cut, t + att * 1.5);
   // Hüllkurve eines Bläsers: weich an, zur Tonmitte hin aufblühen, kurz absetzen
   const mid = Math.max(att + .02, dur * .45);
@@ -314,8 +340,11 @@ function playNote(i, m, t, dur) {
 // ---------- Ablauf ----------
 let playing = false, song, voices, total, beat, last, ptr;
 async function start() {
-  if (!ctx) { $('play').textContent = 'Lade Samples …'; await initAudio(); upd(); }
+  $('play').textContent = 'Lade Samples …';
+  if (!ctx) { await initAudio(); upd(); }
+  await loadSet(tuba ? smp.tuba : smp.klar, tuba ? SAMPLES_TUBA : SAMPLES);
   song = SONGS[$('song').value]; const b = build(song); voices = b.v; total = b.melLen;
+  if (tuba) voices.flat().forEach(e => e.m -= 12);   // Tubaquartett: alles eine Oktave tiefer
   beat = -.5; last = ctx.currentTime; ptr = [0, 0, 0, 0]; playing = true;
 }
 function stop() {
@@ -355,6 +384,7 @@ function upd() {
   if (ctx) { ambF.frequency.value = 450; ambG.gain.setTargetAtTime(P.rain * .25, ctx.currentTime, .2); }   // Schneewind
 }
 $('panel').oninput = upd; upd();
+$('mK').onclick = $('mT').onclick = e => { stop(); tuba = e.target.id === 'mT'; history.replaceState(null, '', tuba ? '#tuba' : location.pathname); band(); upd(); };
 
 // ---------- Bild: Wetter, Wippen, fliegende Noten ----------
 const g2 = $('wx').getContext('2d'), parts = [];
