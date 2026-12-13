@@ -50,7 +50,7 @@
 <body>
 <header>
   <div><h1 id="h1"></h1><p class="sub" id="sub"></p></div>
-  <div class="mode" role="group" aria-label="Besetzung"><button id="mK">Klarinetten</button><button id="mT">Tuben</button></div>
+  <div class="mode" role="group" aria-label="Besetzung"><button id="mT">Tuben</button><button id="mK">Klarinetten</button></div>
 </header>
 <main>
   <section class="stage">
@@ -177,7 +177,7 @@ $('panel').innerHTML = CTRL.map(c => `<div class="ctl" style="--c:${c[7]}"><labe
 $('song').innerHTML = SONGS.map((s, i) => `<option value="${i}">${s.name}</option>`).join('');
 
 // ---------- Bühne ----------
-let tuba = location.hash === '#tuba';   // Besetzung: Klarinetten oder Tuben
+let tuba = location.hash !== '#klarinetten';   // Besetzung: Klarinetten oder Tuben
 const TUBA = `<g fill="none" stroke-linecap="round">
     <path d="M0,-151 C-14,-146 -14,-126 -2,-116" stroke="#a87a12" stroke-width="3.5"/>
     <path d="M42,-172 L27,-72" stroke="#d9a521" stroke-width="15"/>
@@ -389,7 +389,7 @@ function upd() {
   if (ctx) { ambF.frequency.value = 450; ambG.gain.setTargetAtTime(P.rain * .25, ctx.currentTime, .2); }   // Schneewind
 }
 $('panel').oninput = upd; upd();
-$('mK').onclick = $('mT').onclick = e => { stop(); tuba = e.target.id === 'mT'; history.replaceState(null, '', tuba ? '#tuba' : location.pathname); band(); upd(); };
+$('mK').onclick = $('mT').onclick = e => { stop(); tuba = e.target.id === 'mT'; history.replaceState(null, '', tuba ? location.pathname : '#klarinetten'); band(); upd(); };
 
 // ---------- Bild: Wetter, Wippen, fliegende Noten ----------
 const g2 = $('wx').getContext('2d'), parts = [];
