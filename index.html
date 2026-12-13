@@ -29,6 +29,8 @@
   button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
   #play { background:var(--gold); color:#2a1a08; border:0; font-weight:700; min-width:150px; box-shadow:0 4px 14px rgba(232,176,74,.35); }
   #play:hover { background:#f3c463; }
+  .vol { display:flex; align-items:center; gap:6px; }
+  .vol input { width:110px; accent-color:var(--gold); }
   progress { flex:1; min-width:120px; height:6px; accent-color:var(--gold); }
   .panel { display:grid; gap:12px; }
   .ctl { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px 10px; }
@@ -59,6 +61,7 @@
       <button id="play">▶ Losspielen</button>
       <select id="song" aria-label="Lied"></select>
       <progress id="prog" value="0" max="1"></progress>
+      <label class="vol" title="Lautstärke">🔊 <input type="range" id="vol" min="0" max="1" step="0.01" value="0.5" aria-label="Lautstärke"></label>
       <button id="reset">Alles auf Anfang</button>
     </div>
   </section>
@@ -284,11 +287,12 @@ function band() {   // Spieler und Titel passend zur Besetzung zeichnen
 band();
 
 // ---------- Klang ----------
-let ctx, bus, noiseBuf, ambF, ambG;
+let ctx, bus, vol, noiseBuf, ambF, ambG;
 const live = new Set(), smp = { klar: [], tuba: [] };
 async function initAudio() {
   ctx = new AudioContext();
-  const comp = ctx.createDynamicsCompressor(); comp.connect(ctx.destination);
+  // Lautstärkeregler hinter dem Kompressor; Standard 0,5 = halber Pegel
+  const comp = ctx.createDynamicsCompressor(); vol = ctx.createGain(); vol.gain.value = +$('vol').value; comp.connect(vol); vol.connect(ctx.destination);
   bus = ctx.createGain(); bus.gain.value = .55; bus.connect(comp);
   // Hall: künstliche Impulsantwort aus abklingendem Rauschen
   const len = ctx.sampleRate * 1.8, ir = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -388,6 +392,7 @@ $('play').onclick = async () => {
   else { ctx.resume().then(() => last = ctx.currentTime); $('play').textContent = '⏸ Pause'; }
 };
 $('song').onchange = stop;
+$('vol').oninput = () => vol && vol.gain.setTargetAtTime(+$('vol').value, ctx.currentTime, .02);
 $('reset').onclick = () => { for (const c of CTRL) $(c[0]).value = c[6]; upd(); };
 
 function upd() {
